@@ -23,7 +23,7 @@ async function signPing(wallet, body, ts = Math.floor(Date.now() / 1000)) {
   return { raw, headers: { 'Content-Type': 'application/json', 'X-Pabal-Key-Id': wallet.address.toLowerCase(), 'X-Pabal-Timestamp': String(ts), 'X-Pabal-Signature': sig } };
 }
 
-const server = spawn('node', ['container/server.mjs'], {
+const server = spawn('node', ['server.mjs'], {
   cwd: import.meta.dirname,
   env: { ...process.env, PORT: String(PORT), PABAL_BROKER_ADDRESS: broker.address },
   stdio: ['ignore', 'pipe', 'pipe'],

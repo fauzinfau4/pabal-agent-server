@@ -89,11 +89,15 @@ const pingBody = { agentId: 9999, user: '0x0000000000000000000000000000000000000
   const res = await runExecute({ headers: s.headers, body: s.raw });
   check('signed unknown action -> 4xx', res.statusCode >= 400 && res.statusCode < 500, `status=${res.statusCode}`);
 }
-// 8. vercel.json maps /health, /execute, / to the api functions
+// 8. No vercel.json rewrites: the root server.mjs IS the Vercel entrypoint
+// and handles /health, /execute, / directly. Rewrites to /api/* broke it
+// (they diverted /health and /execute to paths the server does not serve).
+// The build REQUIRES the root entrypoint — without it Vercel fails with
+// "No entrypoint found" and builds 0 functions (seen 29 Nov 2026).
 {
-  const v = JSON.parse((await import('node:fs')).readFileSync('./vercel.json', 'utf8'));
-  const map = Object.fromEntries(v.rewrites.map((r) => [r.source, r.destination]));
-  check('vercel.json rewrites /health, /execute, /', map['/health'] === '/api/health' && map['/execute'] === '/api/execute' && map['/'] === '/api/index', JSON.stringify(map));
+  const fs = await import('node:fs');
+  check('no vercel.json (server.mjs handles all routes)', !fs.existsSync('./vercel.json'), 'vercel.json must be absent');
+  check('root server.mjs exists (Vercel entrypoint)', fs.existsSync('./server.mjs'), 'server.mjs must exist at repo root');
 }
 // 9-13. router (api/index.js) — the single function Vercel demonstrably serves
 {

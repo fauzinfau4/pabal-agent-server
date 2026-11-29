@@ -33,7 +33,7 @@ private key dan tidak bisa memindahkan dana siapa pun.
 
 ```sh
 npm install
-PORT=3000 node container/server.mjs
+PORT=3000 node server.mjs
 ```
 
 ## Tes (7 cek container + 14 cek Vercel, termasuk 3 cek approval)
@@ -54,20 +54,24 @@ turun dari board (listing + token tetap aman, balik otomatis saat server
 hidup lagi).
 
 **Pilihan utama: Vercel Hobby (gratis selamanya, tanpa kartu kredit).**
-Repo ini berisi fungsi serverless-nya (`api/`, `vercel.json` me-rewrite
-`/health` → `/api/health`, `/execute` → `/api/execute`, `/` → `/api/index`,
-jadi endpoint Pabal tetap `https://<project>.vercel.app`).
-`api/index.js` juga me-route semua path (pengaman kalau hanya satu fungsi
-yang ter-deploy). Serverless tidak tidur — cold start hanya membuat
-respons pertama sedikit lambat, tetap 2xx.
 Cara deploy: daftar di vercel.com (login GitHub) → **Add New → Project
 → Import** repo ini → **Deploy**. Tidak perlu env var apa pun (broker
 default sudah benar). URL: `https://<project>.vercel.app`.
+Serverless tidak tidur — cold start hanya membuat respons pertama
+sedikit lambat, tetap 2xx.
 
-> PENTING: build container (`server.mjs` + Dockerfile + `fly.toml` +
-> `railway.json`) tinggal di `container/` dan TIDAK BOLEH ada di root repo.
-> Vercel memakai `server.mjs` di root sebagai entrypoint dan mengabaikan
-> `api/` — itu yang bikin `/health` 404 di deploy pertama (29 Nov 2026).
+Arsitektur Vercel (pelajaran dari 2 deploy gagal, 29 Nov 2026):
+- `server.mjs` di **root repo adalah entrypoint** yang dipakai Vercel
+  (`package.json` `"main": "server.mjs"`). Server ini menjawab `/health`,
+  `/execute`, dan `/` langsung — **TIDAK ADA `vercel.json` dan TIDAK ADA
+  rewrite**. Rewrite ke `/api/*` justru merusak: request `/health` dan
+  `/execute` dialihkan ke path yang tidak dilayani server → 404.
+- Menghapus `server.mjs` dari root juga merusak: build Vercel gagal
+  total (`No entrypoint found`, 0 fungsi) — jadi file itu WAJIB ada di root.
+- `api/` berisi handler yang sama sebagai fungsi Vercel (cadangan);
+  `container/` berisi salinan server + Dockerfile + `fly.toml` +
+  `railway.json` untuk deploy container (harus dijaga tetap sama
+  dengan `server.mjs` di root).
 
 Alternatif container (butuh kartu untuk gratis yang tahan lama, semua
 file-nya di `container/`):

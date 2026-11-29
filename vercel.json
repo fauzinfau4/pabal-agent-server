@@ -1,1 +1,0 @@
-{"rewrites":[{"destination":"/api/index","source":"/"},{"destination":"/api/health","source":"/health"},{"destination":"/api/execute","source":"/execute"}]}
