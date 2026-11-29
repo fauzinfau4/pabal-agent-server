@@ -11,6 +11,7 @@ const other = ethers.Wallet.createRandom();
 process.env.PABAL_BROKER_ADDRESS = broker.address;
 const { default: healthHandler } = await import('./api/health.js');
 const { default: executeHandler } = await import('./api/execute.js');
+const { default: routerHandler } = await import('./api/index.js');
 const results = [];
 const check = (name, ok, detail = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 
@@ -18,9 +19,9 @@ function mockRes() {
   const r = { statusCode: 0, body: null, status(c) { r.statusCode = c; return r; }, json(o) { r.body = o; return r; } };
   return r;
 }
-async function mockReq({ method, headers = {}, body = null }) {
+async function mockReq({ method, headers = {}, body = null, url = '/' }) {
   const raw = body === null ? null : Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-  const req = { method, headers, [Symbol.asyncIterator]: async function* () { if (raw) yield raw; } };
+  const req = { method, headers, url, [Symbol.asyncIterator]: async function* () { if (raw) yield raw; } };
   return req;
 }
 async function signPing(wallet, body, ts = Math.floor(Date.now() / 1000)) {
@@ -31,9 +32,15 @@ async function signPing(wallet, body, ts = Math.floor(Date.now() / 1000)) {
   return { raw, headers: { 'content-type': 'application/json', 'x-pabal-key-id': wallet.address.toLowerCase(), 'x-pabal-timestamp': String(ts), 'x-pabal-signature': sig } };
 }
 async function runExecute({ method = 'POST', headers = {}, body = null }) {
-  const req = await mockReq({ method, headers, body });
+  const req = await mockReq({ method, headers, body, url: '/execute' });
   const res = mockRes();
   await executeHandler(req, res);
+  return res;
+}
+async function runRouter({ method = 'GET', headers = {}, body = null, url = '/' }) {
+  const req = await mockReq({ method, headers, body, url });
+  const res = mockRes();
+  await routerHandler(req, res);
   return res;
 }
 
@@ -86,7 +93,33 @@ const pingBody = { agentId: 9999, user: '0x0000000000000000000000000000000000000
 {
   const v = JSON.parse((await import('node:fs')).readFileSync('./vercel.json', 'utf8'));
   const map = Object.fromEntries(v.rewrites.map((r) => [r.source, r.destination]));
-  check('vercel.json rewrites /health, /execute, /', map['/health'] === '/api/health' && map['/execute'] === '/api/execute' && map['/'] === '/api/index', JSON.stringify(map));
+  check('vercel.json wildcard rewrite -> /api/index', map['/(.*)'] === '/api/index', JSON.stringify(map));
+}
+// 9-13. router (api/index.js) — the single function Vercel demonstrably serves
+{
+  const r = await runRouter({ url: '/health' });
+  check('router GET /health -> 200', r.statusCode === 200 && r.body?.ok === true, `status=${r.statusCode}`);
+}
+{
+  const r = await runRouter({ url: '/api/health' });
+  check('router GET /api/health -> 200', r.statusCode === 200 && r.body?.ok === true, `status=${r.statusCode}`);
+}
+{
+  const r = await runRouter({ url: '/' });
+  check('router GET / -> 200 info', r.statusCode === 200 && r.body?.service === 'pabal-agent-server', `status=${r.statusCode}`);
+}
+{
+  const r = await runRouter({ method: 'POST', url: '/execute', body: pingBody });
+  check('router unsigned POST /execute -> 4xx', r.statusCode >= 400 && r.statusCode < 500, `status=${r.statusCode}`);
+}
+{
+  const s = await signPing(broker, pingBody);
+  const r = await runRouter({ method: 'POST', url: '/execute', headers: s.headers, body: s.raw });
+  check('router signed pabal.ping -> 200 {ok:true}', r.statusCode === 200 && r.body?.ok === true, `status=${r.statusCode}`);
+}
+{
+  const r = await runRouter({ url: '/nope' });
+  check('router GET /nope -> 404', r.statusCode === 404, `status=${r.statusCode}`);
 }
 
 const failed = results.filter((r) => !r.ok).length;

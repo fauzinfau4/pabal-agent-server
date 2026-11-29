@@ -54,9 +54,11 @@ hidup lagi).
 
 **Pilihan utama: Vercel Hobby (gratis selamanya, tanpa kartu kredit).**
 Repo ini berisi fungsi serverless-nya (`api/`, `vercel.json` me-rewrite
-`/health` → `/api/health` dan `/execute` → `/api/execute`, jadi endpoint
-Pabal tetap `https://<project>.vercel.app`). Serverless tidak tidur —
-cold start hanya membuat respons pertama sedikit lambat, tetap 2xx.
+SEMUA path ke `api/index.js`, yang me-route `/health`, `/execute`, dan
+`/` ke handler masing-masing — satu fungsi saja sudah cukup, jadi
+endpoint Pabal tetap `https://<project>.vercel.app`). Serverless tidak
+tidur — cold start hanya membuat respons pertama sedikit lambat, tetap
+2xx.
 Cara deploy: daftar di vercel.com (login GitHub) → **Add New → Project
 → Import** repo ini → **Deploy**. Tidak perlu env var apa pun (broker
 default sudah benar). URL: `https://<project>.vercel.app`.
