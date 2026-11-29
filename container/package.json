@@ -1,0 +1,1 @@
+{"dependencies":{"ethers":"^6.13.0"},"description":"Minimal Pabal agent server (container build): /health + /execute (pabal.ping only)","engines":{"node":">=20"},"main":"server.mjs","name":"pabal-agent-server","scripts":{"start":"node server.mjs"},"type":"module","version":"1.0.0"}

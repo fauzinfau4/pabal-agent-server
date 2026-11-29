@@ -89,11 +89,11 @@ const pingBody = { agentId: 9999, user: '0x0000000000000000000000000000000000000
   const res = await runExecute({ headers: s.headers, body: s.raw });
   check('signed unknown action -> 4xx', res.statusCode >= 400 && res.statusCode < 500, `status=${res.statusCode}`);
 }
-// 8. vercel.json rewrites map /health, /execute, / to the api functions
+// 8. vercel.json maps /health, /execute, / to the api functions
 {
   const v = JSON.parse((await import('node:fs')).readFileSync('./vercel.json', 'utf8'));
   const map = Object.fromEntries(v.rewrites.map((r) => [r.source, r.destination]));
-  check('vercel.json wildcard rewrite -> /api/index', map['/(.*)'] === '/api/index', JSON.stringify(map));
+  check('vercel.json rewrites /health, /execute, /', map['/health'] === '/api/health' && map['/execute'] === '/api/execute' && map['/'] === '/api/index', JSON.stringify(map));
 }
 // 9-13. router (api/index.js) — the single function Vercel demonstrably serves
 {

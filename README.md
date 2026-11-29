@@ -33,18 +33,19 @@ private key dan tidak bisa memindahkan dana siapa pun.
 
 ```sh
 npm install
-PORT=3000 node server.mjs
+PORT=3000 node container/server.mjs
 ```
 
-## Tes (7 cek, termasuk 3 cek approval)
+## Tes (7 cek container + 14 cek Vercel, termasuk 3 cek approval)
 
 ```sh
-npm test
+npm test            # container/server.mjs
+npm run test:vercel # api/ + router
 ```
 
 Tes memakai wallet broker acak dan memeriksa: health 200, unsigned 4xx,
 signed ping 200, penanda-tangan bukan broker 4xx, timestamp basi 4xx,
-body yang diubah 4xx, aksi tak dikenal 4xx.
+body yang diubah 4xx, aksi tak dikenal 4xx, plus routing Vercel.
 
 ## Deploy — server harus public HTTPS, hostname stabil, dan TIDAK PERNAH tidur
 
@@ -54,25 +55,32 @@ hidup lagi).
 
 **Pilihan utama: Vercel Hobby (gratis selamanya, tanpa kartu kredit).**
 Repo ini berisi fungsi serverless-nya (`api/`, `vercel.json` me-rewrite
-SEMUA path ke `api/index.js`, yang me-route `/health`, `/execute`, dan
-`/` ke handler masing-masing — satu fungsi saja sudah cukup, jadi
-endpoint Pabal tetap `https://<project>.vercel.app`). Serverless tidak
-tidur — cold start hanya membuat respons pertama sedikit lambat, tetap
-2xx.
+`/health` → `/api/health`, `/execute` → `/api/execute`, `/` → `/api/index`,
+jadi endpoint Pabal tetap `https://<project>.vercel.app`).
+`api/index.js` juga me-route semua path (pengaman kalau hanya satu fungsi
+yang ter-deploy). Serverless tidak tidur — cold start hanya membuat
+respons pertama sedikit lambat, tetap 2xx.
 Cara deploy: daftar di vercel.com (login GitHub) → **Add New → Project
 → Import** repo ini → **Deploy**. Tidak perlu env var apa pun (broker
 default sudah benar). URL: `https://<project>.vercel.app`.
 
-Alternatif container (butuh kartu untuk gratis yang tahan lama):
+> PENTING: build container (`server.mjs` + Dockerfile + `fly.toml` +
+> `railway.json`) tinggal di `container/` dan TIDAK BOLEH ada di root repo.
+> Vercel memakai `server.mjs` di root sebagai entrypoint dan mengabaikan
+> `api/` — itu yang bikin `/health` 404 di deploy pertama (29 Nov 2026).
 
-- **Fly.io** (disarankan untuk yang gratis): `fly launch` dari folder ini
-  (file `fly.toml` sudah disiapkan: 1 mesin selalu jalan,
+Alternatif container (butuh kartu untuk gratis yang tahan lama, semua
+file-nya di `container/`):
+
+- **Fly.io** (disarankan untuk yang gratis): `fly launch` dari folder
+  `container/` (file `fly.toml` sudah disiapkan: 1 mesin selalu jalan,
   `auto_stop_machines = false`). URL publik: `https://<app>.fly.dev`.
-- **Railway**: hubungkan repo ini, builder Dockerfile (`railway.json`
-  sudah ada). Pastikan service tidak sleep.
-- **VPS / container host apa pun**: `docker build -t pabal-agent . &&
-  docker run -d -p 8080:8080 -e PORT=8080 pabal-agent` (atau jalankan
-  `node server.mjs` langsung dengan reverse proxy HTTPS).
+- **Railway**: hubungkan repo ini, builder Dockerfile
+  (`container/railway.json` sudah ada). Pastikan service tidak sleep.
+- **VPS / container host apa pun**: dari folder `container/`,
+  `docker build -t pabal-agent . && docker run -d -p 8080:8080 -e
+  PORT=8080 pabal-agent` (atau jalankan `node server.mjs` langsung
+  dengan reverse proxy HTTPS).
 - **JANGAN** pakai host yang memberi URL baru tiap deploy (approval
   per origin — ganti host = kembali `pending` dan harus re-register
   manifest).
